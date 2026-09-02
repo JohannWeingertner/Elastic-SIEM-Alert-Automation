@@ -48,7 +48,7 @@ while True:
 
         case 'show alerts':
             alertData = functions.getAlerts("d027ec8e-ff56-4a56-bd7c-b574f85da9e1")
-            print(f"Hostname: {alertData['Hostname']}\n Image Name: {alertData['ImageName']}\n Process Args: {alertData['ProcessArgs']}\n PID: {alertData['PID']}\n Parent Name: {alertData['ParentName']}\n Parent PID: {alertData['ParentPID']}\n")
+            #print(f"Hostname: {alertData['Hostname']}\n Image Name: {alertData['ImageName']}\n Process Args: {alertData['ProcessArgs']}\n PID: {alertData['PID']}\n Parent Name: {alertData['ParentName']}\n Parent PID: {alertData['ParentPID']}\n")
 
         case 'analyze alerts':
             try:

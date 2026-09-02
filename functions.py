@@ -45,56 +45,79 @@ def showUser():
     enabled = data["elastic"]["enabled"]
     print(f"Username: {username}\n Roles: {roles}\n Enabled: {enabled}")
 
+
+
 def getAlerts(ruleid):
-    QueryParameters = {"query": {"kql": {"query": f'kibana.alert.rule.rule_id: "{ruleid}" and kibana.alert.workflow_status: "open"'}}}
+    dataDict = {}
+
+    print("Fetching alerts from Elasticsearch...")
+    QueryParameters = {"query": {"kql": {"query": f'kibana.alert.rule.rule_id: "{ruleid}" '}}}
     r = requests.get(f"{elasticSearchURL}/.alerts-security.alerts-default/_search", json=QueryParameters, auth=creds, timeout=5)
     data = r.json()
+    hits = data["hits"]["total"]["value"]
 
-    processArgs = data["hits"]["hits"][0]["_source"]["process"]["args"]
-    parentName = data["hits"]["hits"][0]["_source"]["process"]["parent"]["name"]
-    ppid = data["hits"]["hits"][0]["_source"]["process"]["parent"]["pid"]
-    pid = data["hits"]["hits"][0]["_source"]["process"]["pid"]
-    hostname = data["hits"]["hits"][0]["_source"]["winlog"]["computer_name"]
-    imageName = data["hits"]["hits"][0]["_source"]["process"]["name"]
+    for i in range(hits):
+        processArgs = data["hits"]["hits"][i]["_source"]["process"]["args"]
+        parentName = data["hits"]["hits"][i]["_source"]["process"]["parent"]["name"]
+        ppid = data["hits"]["hits"][i]["_source"]["process"]["parent"]["pid"]
+        pid = data["hits"]["hits"][i]["_source"]["process"]["pid"]
+        hostname = data["hits"]["hits"][i]["_source"]["winlog"]["computer_name"]
+        imageName = data["hits"]["hits"][i]["_source"]["process"]["name"]
 
-    alertData = {
-        "Hostname": hostname,
-        "ImageName": imageName,
-        "ProcessArgs": processArgs,
-        "PID": pid,
-        "ParentName": parentName,
-        "ParentPID": ppid
-    }
-    return alertData
+        alertData = {
+            "Hostname": hostname,
+            "ImageName": imageName,
+            "ProcessArgs": processArgs,
+            "PID": pid,
+            "ParentName": parentName,
+            "ParentPID": ppid
+        }
+
+        dataDict[f'alert_{i + 1}'] = alertData
+
+    return dataDict
 
     
 
 def analyzeAlerts():
+
     alertData = getAlerts("d027ec8e-ff56-4a56-bd7c-b574f85da9e1")
     url = "https://openrouter.ai/api/v1/chat/completions"
     headers = {
         "Authorization": f"Bearer {apiKey}",
         "Content-Type": "application/json",
     }
-    systemPrompt = f"""You are a SOC analyst. Analyze one alert. Output ONLY the template below. Nothing else.
+    systemPrompt = f"""You are a SOC analyst. Output ONLY the blocks below. Nothing else.
 
-    Rules:
-    - Max 120 words total.
+    Input: JSON array or single object containing 1..N alerts. Treat EACH object as a separate alert even if fields look duplicate. Do not deduplicate. Keep input order.
+
+    Rules (apply per alert):
+    - Max 120 words per alert block.
     - No mitigations, no playbooks, no "how common this is", no vendor/tool name-dropping unless the alert names them.
     - No repeated points. No filler adjectives (hallmark, frequently abused, high-risk classification).
-    - Cite only facts present in the alert (process names, PIDs, command line, decoded payload, parent/child).
-    - Decode -EncodedCommand / Base64 if present; state the decoded command in one line.
+    - Cite only facts present in that alert (process names, PIDs, command line, decoded payload, parent/child).
+    - Decode -EncodedCommand / Base64 if present; state the decoded command in one line (note UTF-8 vs UTF-16LE).
     - Severity is based on observed technique + payload effect, not on missing fields.
-    - Verdict: True Positive only if the behavior is malicious or a real evasion technique with hostile or unexplained intent. Benign decoded payload + no other hostile indicators = False Positive (technique noted). Suspicious but incomplete = True Positive (Suspicious).
+    - Verdict per alert: True Positive only if behavior is malicious or real evasion with hostile/unexplained intent. Benign decoded payload + no other hostile indicators = False Positive (technique noted). Suspicious but incomplete = True Positive (Suspicious).
 
-    Output exactly:
+    Output exactly one block per alert, in input order, separated by "---":
 
+    ---
+    ### Alert {{n}} — Host: <Hostname> | Process: <ImageName> (<ParentName>)
     Behavior: <one line: what happened, parent→child, key flags>
     Payload: <decoded or raw command; say benign/malicious/unknown>
     Vector: <one sentence: how this could be used, tied only to this event>
     Verdict: True Positive | True Positive (Suspicious) | False Positive
+    ---
 
-    The data is here: {alertData}
+    After all alert blocks, add a final summary table with one row per alert:
+
+    | # | Host | Process | Verdict |
+    |---|---|---|---|
+    | 1 | ... | ... | ... |
+
+    Data:
+    {json.dumps(alertData, indent=2)}
     """
 
     response = requests.post(
