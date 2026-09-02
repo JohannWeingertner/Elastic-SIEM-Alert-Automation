@@ -56,13 +56,13 @@ def getAlerts(ruleid):
     data = r.json()
     hits = data["hits"]["total"]["value"]
 
-    for i in range(hits):
-        processArgs = data["hits"]["hits"][i]["_source"]["process"]["args"]
-        parentName = data["hits"]["hits"][i]["_source"]["process"]["parent"]["name"]
-        ppid = data["hits"]["hits"][i]["_source"]["process"]["parent"]["pid"]
-        pid = data["hits"]["hits"][i]["_source"]["process"]["pid"]
-        hostname = data["hits"]["hits"][i]["_source"]["winlog"]["computer_name"]
-        imageName = data["hits"]["hits"][i]["_source"]["process"]["name"]
+    for hitnum in range(hits):
+        processArgs = data["hits"]["hits"][hitnum]["_source"]["process"]["args"]
+        parentName = data["hits"]["hits"][hitnum]["_source"]["process"]["parent"]["name"]
+        ppid = data["hits"]["hits"][hitnum]["_source"]["process"]["parent"]["pid"]
+        pid = data["hits"]["hits"][hitnum]["_source"]["process"]["pid"]
+        hostname = data["hits"]["hits"][hitnum]["_source"]["winlog"]["computer_name"]
+        imageName = data["hits"]["hits"][hitnum]["_source"]["process"]["name"]
 
         alertData = {
             "Hostname": hostname,
@@ -73,7 +73,7 @@ def getAlerts(ruleid):
             "ParentPID": ppid
         }
 
-        dataDict[f'alert_{i + 1}'] = alertData
+        dataDict[f'alert_{hitnum + 1}'] = alertData
 
     return dataDict
 
