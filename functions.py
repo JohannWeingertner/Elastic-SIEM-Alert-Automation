@@ -51,18 +51,19 @@ def getAlerts(ruleid):
     dataDict = {}
 
     print("Fetching alerts from Elasticsearch...")
-    QueryParameters = {"query": {"kql": {"query": f'kibana.alert.rule.rule_id: "{ruleid}" '}}}
+    QueryParameters = {"query": {"kql": {"query": f'kibana.alert.rule.rule_id: "{ruleid}" and kibana.alert.workflow_status: "open"'}}}
     r = requests.get(f"{elasticSearchURL}/.alerts-security.alerts-default/_search", json=QueryParameters, auth=creds, timeout=5)
     data = r.json()
     hits = data["hits"]["total"]["value"]
 
     for hitnum in range(hits):
-        processArgs = data["hits"]["hits"][hitnum]["_source"]["process"]["args"]
-        parentName = data["hits"]["hits"][hitnum]["_source"]["process"]["parent"]["name"]
-        ppid = data["hits"]["hits"][hitnum]["_source"]["process"]["parent"]["pid"]
-        pid = data["hits"]["hits"][hitnum]["_source"]["process"]["pid"]
-        hostname = data["hits"]["hits"][hitnum]["_source"]["winlog"]["computer_name"]
-        imageName = data["hits"]["hits"][hitnum]["_source"]["process"]["name"]
+        line1 = data["hits"]["hits"][hitnum]["_source"]
+        processArgs = line1["process"]["args"]
+        parentName = line1["process"]["parent"]["name"]
+        ppid = line1["process"]["parent"]["pid"]
+        pid = line1["process"]["pid"]
+        hostname = line1["winlog"]["computer_name"]
+        imageName = line1["process"]["name"]
 
         alertData = {
             "Hostname": hostname,
